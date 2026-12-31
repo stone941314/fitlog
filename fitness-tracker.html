@@ -239,6 +239,14 @@
   .saveline{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-top:20px}
   .saveline .btn-ghost{width:auto;padding:16px 22px}
 
+  /* ---------- 动作库 ---------- */
+  .lib-t{
+    font-size:11px;font-weight:600;color:var(--muted);
+    letter-spacing:.5px;margin-bottom:8px;
+  }
+  .lib-sect + .lib-sect{margin-top:14px}
+  .lib-sect .chip{font-size:12.5px;padding:7px 12px}
+
   /* ---------- 上次成绩 ---------- */
   .lastinfo{
     margin-top:10px;background:var(--card2);border:1px solid var(--line);
@@ -448,7 +456,40 @@ const MET = {
   '椭圆机':5.0, '跳绳':12.0, '划船机':7.0, '爬坡机':7.0, '其他':5.0
 };
 const CARDIO_TYPES = Object.keys(MET);
-const LIFT_PRESETS = ['深蹲','卧推','硬拉','引体向上','坐姿划船','肩推','二头弯举','三头下压','腿举','腿弯举','罗马尼亚硬拉','侧平举'];
+
+/* 动作库：按部位细分，自由训练 / 固定器械 */
+const LIFT_LIBRARY = {
+  '胸': {
+    free:    ['杠铃卧推','哑铃卧推','上斜杠铃卧推','上斜哑铃卧推','哑铃飞鸟','双杠臂屈伸'],
+    machine: ['坐姿推胸机','蝴蝶机夹胸','上斜推胸机','龙门架夹胸','器械飞鸟']
+  },
+  '背': {
+    free:    ['引体向上','杠铃划船','哑铃单臂划船','硬拉','T杠划船','反握下拉'],
+    machine: ['高位下拉','坐姿划船','器械划船','辅助引体机','绳索直臂下压']
+  },
+  '肩': {
+    free:    ['杠铃肩推','哑铃肩推','哑铃侧平举','哑铃前平举','俯身飞鸟','阿诺德推举'],
+    machine: ['史密斯肩推','器械肩推','器械侧平举','反向蝴蝶机','绳索侧平举']
+  },
+  '腿': {
+    free:    ['杠铃深蹲','哑铃酒杯深蹲','罗马尼亚硬拉','保加利亚分腿蹲','箭步蹲','臀桥'],
+    machine: ['腿举','腿屈伸','坐姿腿弯举','史密斯深蹲','髋外展机','器械提踵']
+  },
+  '手臂': {
+    free:    ['杠铃弯举','哑铃弯举','锤式弯举','集中弯举','窄距卧推','仰卧臂屈伸'],
+    machine: ['绳索下压','器械弯举','绳索弯举','器械臂屈伸','滑轮单臂下压']
+  }
+};
+
+function renderLiftLibrary(part){
+  const lib = LIFT_LIBRARY[part];
+  if(!lib) return '';
+  const sect = (title, list) => !list || !list.length ? '' :
+    '<div class="lib-sect"><div class="lib-t">' + title + '</div><div class="chips">' +
+    list.map(n => '<button class="chip" data-n="' + n + '">' + n + '</button>').join('') +
+    '</div></div>';
+  return sect('自由训练', lib.free) + sect('固定器械', lib.machine);
+}
 
 let records = loadRecords();
 let bodyWeight = Number(localStorage.getItem(WKEY)) || 70;
@@ -791,12 +832,17 @@ function openStrength(){
     '<div class="sheet-head"><h3>力量训练</h3>' +
       '<button class="sheet-close" onclick="closeSheet()">×</button></div>' +
 
+    '<div class="field"><label>部位</label>' +
+      '<div class="chips" id="partChips">' +
+        Object.keys(LIFT_LIBRARY).map((p,i) =>
+          '<button class="chip' + (i === 0 ? ' active' : '') + '" data-p="' + p + '">' + p + '</button>'
+        ).join('') +
+      '</div></div>' +
+
     '<div class="field"><label>动作名称</label>' +
-      '<input type="text" id="lName" placeholder="例如：卧推" autocomplete="off">' +
-      '<div class="chips" style="margin-top:10px" id="nameChips">' +
-        LIFT_PRESETS.map(n => '<button class="chip" data-n="' + n + '">' + n + '</button>').join('') +
-      '</div>' +
-      '<div class="lastinfo" id="lastLift" style="display:none"></div></div>' +
+      '<input type="text" id="lName" placeholder="直接输入，或从下方动作库挑选" autocomplete="off">' +
+      '<div class="lastinfo" id="lastLift" style="display:none"></div>' +
+      '<div id="liftLib" style="margin-top:14px"></div></div>' +
 
     '<div class="field"><label>组数明细</label>' +
       '<div id="setArea">' +
@@ -814,11 +860,25 @@ function openStrength(){
     '</div>'
   );
 
-  $('#nameChips').addEventListener('click', e => {
+  const partChips = $('#partChips');
+  const liftLib = $('#liftLib');
+  const paintLib = part => { liftLib.innerHTML = renderLiftLibrary(part); };
+
+  paintLib(partChips.querySelector('.chip.active').getAttribute('data-p'));
+
+  partChips.addEventListener('click', e => {
+    const c = e.target.closest('.chip');
+    if(!c) return;
+    partChips.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
+    c.classList.add('active');
+    paintLib(c.getAttribute('data-p'));
+  });
+
+  liftLib.addEventListener('click', e => {
     const c = e.target.closest('.chip');
     if(!c) return;
     $('#lName').value = c.getAttribute('data-n');
-    $('#nameChips').querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
+    liftLib.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
     c.classList.add('active');
     renderLastLift($('#lName').value);
   });
