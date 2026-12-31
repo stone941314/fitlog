@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="训练日志">
@@ -26,7 +26,7 @@
     --radius:16px;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;padding:0}
+  html,body{margin:0;padding:0;touch-action:manipulation}
   html{overflow-x:hidden}
   body{
     background:var(--bg);
@@ -288,7 +288,17 @@
     border:1px solid var(--line);background:var(--card);color:var(--text);
   }
   .tpl-act .del{color:#fca5a5;border-color:rgba(248,113,113,.35);background:rgba(248,113,113,.08)}
-  .prog-leg{font-size:11px;color:var(--muted);margin-top:8px;text-align:center;line-height:1.6}
+
+  /* ---------- 体重趋势 ---------- */
+  .wrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}
+  .wrow .btn{grid-column:1 / -1;padding:13px;font-size:14px}
+  #weightChart{margin-top:16px}
+  #weightChart svg{display:block;width:100%;height:auto}
+  .waxis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:7px}
+  .wempty{
+    text-align:center;padding:26px 12px;font-size:13px;color:var(--muted);
+    border:1px dashed var(--line);border-radius:12px;
+  }
 
   /* ---------- 动作库 ---------- */
   .lib-t{
@@ -442,12 +452,18 @@
       </div>
     </div>
 
-    <div class="section-title">动作进度</div>
+    <div class="section-title">体重趋势</div>
     <div class="card">
-      <select id="progSel" style="margin-bottom:12px"></select>
-      <div id="progChart"></div>
-      <div class="prog-leg">柱高 = 当次总容量 · 数字 = 最重单组（kg）</div>
-      <div id="progBest"></div>
+      <div class="wrow">
+        <input type="date" id="weightDate">
+        <div class="unit">
+          <input type="number" inputmode="decimal" id="weightInput" placeholder="体重">
+          <span class="u">kg</span>
+        </div>
+        <button class="btn btn-primary" id="weightSave">记录体重</button>
+      </div>
+      <div id="weightChart"></div>
+      <div id="weightInfo"></div>
     </div>
 
     <div class="section-title">累计数据</div>
@@ -468,17 +484,6 @@
       <p style="font-size:12px;color:var(--muted);margin-top:10px;line-height:1.6">
         JSON 可完整备份并恢复全部数据；CSV 可直接用 Excel 或表格软件打开。
       </p>
-    </div>
-
-    <div class="section-title">设置</div>
-    <div class="card">
-      <div class="field" style="margin-bottom:0">
-        <label>体重（用于自动估算卡路里）</label>
-        <div class="unit">
-          <input type="number" inputmode="decimal" id="weightInput" placeholder="70">
-          <span class="u">kg</span>
-        </div>
-      </div>
     </div>
   </div>
 </div>
@@ -570,6 +575,32 @@ function loadTemplates(){
 }
 function persistTemplates(){
   try{ localStorage.setItem(TKEY, JSON.stringify(templates)); }catch(e){}
+}
+
+/* 每日体重：[{date:'YYYY-MM-DD', kg:70.5, ts}] */
+const WTKEY = 'fit_weights_v1';
+let weights = loadWeights();
+
+function loadWeights(){
+  try{
+    const a = JSON.parse(localStorage.getItem(WTKEY) || '[]');
+    return Array.isArray(a) ? a.filter(w => w && w.date && Number(w.kg) > 0) : [];
+  }catch(e){ return []; }
+}
+function persistWeights(){
+  try{ localStorage.setItem(WTKEY, JSON.stringify(weights)); }catch(e){}
+}
+function recordWeight(kg, date){
+  const i = weights.findIndex(w => w.date === date);
+  if(i >= 0) weights[i].kg = kg;
+  else weights.push({ date: date, kg: kg, ts: Date.now() });
+
+  weights.sort((a,b) => a.date.localeCompare(b.date));
+  persistWeights();
+
+  /* 最近一次体重也用于估算卡路里 */
+  bodyWeight = kg;
+  saveWeight();
 }
 
 function loadRecords(){
@@ -723,6 +754,8 @@ function entryHTML(r){
       '<span class="entry-time">' + timeOf(r.ts) + '</span>' +
     '</div>' + meta + sets + note +
     '<div class="entry-acts">' +
+      (r.type === 'strength'
+        ? '<button class="eact" data-tpl="' + r.id + '">存为模板</button>' : '') +
       '<button class="eact" data-edit-btn="' + r.id + '">编辑</button>' +
       '<button class="eact del" data-del="' + r.id + '">删除</button>' +
     '</div>' +
@@ -738,6 +771,12 @@ function bindEntryActions(){
       records = records.filter(r => r.id !== id);
       persist(); renderAll();
       toast('已删除');
+    };
+  });
+  document.querySelectorAll('[data-tpl]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation();
+      saveRecordAsTemplate(btn.getAttribute('data-tpl'));
     };
   });
   document.querySelectorAll('[data-edit-btn]').forEach(btn => {
@@ -839,86 +878,108 @@ function renderStats(){
   $('#tVol').textContent = Math.round(tVol).toLocaleString() + ' kg';
   $('#tKcal').textContent = tKcal + ' kcal';
 
-  $('#weightInput').value = bodyWeight;
-
-  renderProgOptions();
+  renderWeight();
 }
 
 /* =========================================================
-   动作进度曲线
+   体重趋势
    ========================================================= */
-function renderProgOptions(){
-  const sel = $('#progSel');
-  if(!sel) return;
+function renderWeight(){
+  const chart = $('#weightChart');
+  const info = $('#weightInfo');
+  const dateInput = $('#weightDate');
 
-  const lifts = records.filter(r => r.type === 'strength');
-  const counts = {};
-  lifts.forEach(r => { counts[r.name] = (counts[r.name] || 0) + 1; });
-  const names = Object.keys(counts).sort((a,b) => counts[b] - counts[a]);
+  if(dateInput.value === '') dateInput.value = todayStr();
+  $('#weightInput').value = '';
 
-  if(!names.length){
-    sel.innerHTML = '<option>暂无动作</option>';
-    sel.disabled = true;
-    $('#progChart').innerHTML =
-      '<div class="empty" style="padding:24px 12px;font-size:13px">还没有力量训练记录</div>';
-    $('#progBest').innerHTML = '';
+  const list = weights.slice().sort((a,b) => a.date.localeCompare(b.date));
+
+  if(!list.length){
+    chart.innerHTML = '<div class="wempty">还没有体重记录<br>每天称一次，这里会画出趋势曲线</div>';
+    info.innerHTML = '';
     return;
   }
 
-  sel.disabled = false;
-  const prev = sel.value;
-  sel.innerHTML = names.map(n =>
-    '<option value="' + esc(n) + '">' + esc(n) + '（' + counts[n] + ' 次）</option>').join('');
-  if(prev && names.indexOf(prev) >= 0) sel.value = prev;
+  const recent = list.slice(-30);
+  chart.innerHTML = weightSVG(recent);
 
-  renderProg(sel.value);
-}
+  const last = list[list.length - 1];
+  const prev = list.length > 1 ? list[list.length - 2] : null;
 
-function renderProg(name){
-  const box = $('#progChart');
-  const best = $('#progBest');
-  const his = records
-    .filter(r => r.type === 'strength' && r.name === name)
-    .sort((a,b) => a.ts - b.ts);
-
-  const recent = his.slice(-10);
-  const vols = recent.map(volumeOf);
-  const maxW = recent.map(r => Math.max(0, ...r.sets.map(s => Number(s.w) || 0)));
-  const topVol = Math.max(1, ...vols);
-
-  box.innerHTML = '<div class="chart">' + recent.map((r, i) => {
-    const h = vols[i] ? Math.max(10, Math.round(vols[i] / topVol * 88)) : 4;
-    const d = new Date(r.date + 'T00:00:00');
-    const lab = (d.getMonth()+1) + '/' + d.getDate();
-    return '<div class="col">' +
-      '<span class="cv">' + (maxW[i] ? maxW[i] : '自重') + '</span>' +
-      '<div class="bar' + (vols[i] ? '' : ' zero') + '" style="height:' + h + 'px"></div>' +
-      '<span class="cl">' + lab + '</span>' +
-    '</div>';
-  }).join('') + '</div>';
-
-  const allBestW = Math.max(0, ...his.map(r => Math.max(0, ...r.sets.map(s => Number(s.w) || 0))));
-  const allBestV = Math.round(Math.max(...his.map(volumeOf)));
-  const last = his[his.length - 1];
-  const lastVol = Math.round(volumeOf(last));
-  const lastMax = maxW[maxW.length - 1];
-
-  let cmp = '';
-  if(his.length > 1){
-    const prevMax = Math.max(0, ...his[his.length - 2].sets.map(s => Number(s.w) || 0));
-    const diff = lastMax - prevMax;
-    if(diff > 0) cmp = ' · 较上次 <span style="color:var(--green);font-weight:600">+' + diff + ' kg</span>';
-    else if(diff < 0) cmp = ' · 较上次 ' + diff + ' kg';
-    else cmp = ' · 与上次持平';
+  let diffHTML = '—';
+  if(prev){
+    const d = (last.kg - prev.kg);
+    if(Math.abs(d) < 0.05) diffHTML = '与上次持平';
+    else diffHTML = (d > 0 ? '+' : '') + d.toFixed(1) + ' kg';
   }
 
-  best.innerHTML =
-    '<div class="kv"><span>最佳单组</span><b>' + allBestW + ' kg</b></div>' +
-    '<div class="kv"><span>最佳容量</span><b>' + allBestV + ' kg</b></div>' +
-    '<div class="kv"><span>最近一次</span><b>' + cnDate(last.date) + ' · ' +
-      lastVol + ' kg' + (lastMax ? '（最重 ' + lastMax + ' kg）' : '') + '</b></div>' +
-    '<div style="font-size:12px;color:var(--muted);margin-top:9px">共 ' + his.length +
-      ' 次记录' + cmp + '</div>';
+  /* 近 7 天平均 */
+  const weekAgo = fmtDate(new Date(Date.now() - 6 * 86400000));
+  const weekList = list.filter(w => w.date >= weekAgo);
+  const avg = weekList.length
+    ? (weekList.reduce((s,w) => s + w.kg, 0) / weekList.length).toFixed(1) + ' kg'
+    : '—';
+
+  const kgs = list.map(w => w.kg);
+  const low = Math.min(...kgs), high = Math.max(...kgs);
+
+  info.innerHTML =
+    '<div class="kv"><span>最新记录</span><b>' + last.kg.toFixed(1) + ' kg · ' +
+      cnDate(last.date) + '</b></div>' +
+    '<div class="kv"><span>较上次</span><b>' + diffHTML + '</b></div>' +
+    '<div class="kv"><span>近 7 天平均</span><b>' + avg + '</b></div>' +
+    '<div class="kv"><span>历史范围</span><b>' + low.toFixed(1) + ' ~ ' + high.toFixed(1) + ' kg</b></div>';
+}
+
+function weightSVG(list){
+  const W = 320, H = 130, padX = 14, padY = 24;
+  const kgs = list.map(w => w.kg);
+  let min = Math.min(...kgs), max = Math.max(...kgs);
+  if(max - min < 1){ const mid = (max + min) / 2; min = mid - 0.5; max = mid + 0.5; }
+  const span = max - min;
+  const n = list.length;
+
+  /* 横轴按真实日期间隔分布，补录的数据也不会被挤在一起 */
+  const t0 = new Date(list[0].date + 'T00:00:00').getTime();
+  const t1 = new Date(list[n - 1].date + 'T00:00:00').getTime();
+  const spanX = Math.max(86400000, t1 - t0);
+
+  const x = i => n === 1
+    ? W / 2
+    : padX + (new Date(list[i].date + 'T00:00:00').getTime() - t0) / spanX * (W - 2 * padX);
+  const y = v => H - padY - (v - min) / span * (H - 2 * padY);
+
+  const pts = list.map((w,i) => [x(i), y(w.kg)]);
+  const line = pts.map((p,i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const area = line +
+    ' L' + pts[pts.length - 1][0].toFixed(1) + ' ' + (H - padY) +
+    ' L' + pts[0][0].toFixed(1) + ' ' + (H - padY) + ' Z';
+
+  const dots = pts.map((p,i) =>
+    '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' +
+      (i === pts.length - 1 ? 3.6 : 2.4) + '" fill="#4ade80"/>').join('');
+
+  const lastPt = pts[pts.length - 1];
+  const lastKg = list[list.length - 1].kg.toFixed(1);
+  const labelX = Math.min(W - 26, Math.max(26, lastPt[0]));
+  const labelY = Math.max(12, lastPt[1] - 10);
+
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">' +
+    '<defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="#4ade80" stop-opacity=".28"/>' +
+      '<stop offset="100%" stop-color="#4ade80" stop-opacity="0"/>' +
+    '</linearGradient></defs>' +
+    '<path d="' + area + '" fill="url(#wg)"/>' +
+    '<path d="' + line + '" fill="none" stroke="#4ade80" stroke-width="2" ' +
+      'stroke-linecap="round" stroke-linejoin="round"/>' +
+    dots +
+    '<text x="' + labelX + '" y="' + labelY + '" fill="#e9eef6" font-size="11" ' +
+      'text-anchor="middle" font-family="-apple-system,sans-serif">' + lastKg + '</text>' +
+  '</svg>' +
+  '<div class="waxis">' +
+    '<span>' + cnDate(list[0].date) + '</span>' +
+    '<span>' + cnDate(list[list.length - 1].date) + '</span>' +
+  '</div>';
 }
 
 /* =========================================================
@@ -1364,23 +1425,23 @@ function openTemplates(standalone){
   });
 }
 
-function openSaveTemplate(){
-  if(!draft || !draft.items.length){ toast('先添加动作再存模板'); return; }
+/* 通用：给一组动作命名并存为模板。back 为空表示存完直接关闭弹层 */
+function openNameTemplate(items, defName, back){
+  const backBtn = back ? back + '()' : 'closeSheet()';
 
-  const def = '训练计划 ' + (templates.length + 1);
   openSheet(
     '<div class="sheet-head"><h3>存为模板</h3>' +
-      '<button class="sheet-close" onclick="paintSession()">×</button></div>' +
+      '<button class="sheet-close" onclick="' + backBtn + '">×</button></div>' +
 
     '<div class="field"><label>模板名称</label>' +
-      '<input type="text" id="tplName" value="' + esc(def) + '" autocomplete="off"></div>' +
+      '<input type="text" id="tplName" value="' + esc(defName) + '" autocomplete="off"></div>' +
 
     '<p style="font-size:12px;color:var(--muted);line-height:1.75;margin:0 0 6px">' +
-      '将保存 ' + draft.items.length + ' 个动作：' +
-      esc(draft.items.map(i => i.name).join('、')) + '</p>' +
+      '将保存 ' + items.length + ' 个动作：' +
+      esc(items.map(i => i.name).join('、')) + '</p>' +
 
     '<div class="saveline">' +
-      '<button class="btn btn-ghost" onclick="paintSession()">取消</button>' +
+      '<button class="btn btn-ghost" onclick="' + backBtn + '">取消</button>' +
       '<button class="btn btn-primary" id="tplSave">保存模板</button>' +
     '</div>'
   );
@@ -1392,13 +1453,43 @@ function openSaveTemplate(){
     templates.push({
       id: 't' + Date.now(),
       name: name,
-      items: draft.items.map(i => ({ name: i.name, sets: i.sets.map(s => ({ w: s.w, r: s.r })) })),
+      items: items.map(i => ({ name: i.name, sets: i.sets.map(s => ({ w: s.w, r: s.r })) })),
       ts: Date.now()
     });
     persistTemplates();
-    paintSession();
-    toast('已保存模板');
+
+    if(back) back(); else closeSheet();
+    toast('已保存模板「' + name + '」');
   };
+}
+
+/* 本次训练存为模板 */
+function openSaveTemplate(){
+  if(!draft || !draft.items.length){ toast('先添加动作再存模板'); return; }
+  openNameTemplate(draft.items, '训练计划 ' + (templates.length + 1), 'paintSession');
+}
+
+/* 把历史里的某次训练（或单条动作）存为模板 */
+function saveRecordAsTemplate(id){
+  const r = records.find(x => x.id === id);
+  if(!r) return;
+
+  if(r.type !== 'strength'){ toast('有氧记录不能存为模板'); return; }
+
+  let items, defName;
+  if(r.sessionId){
+    /* 同一次训练的全部动作，按当时添加的顺序 */
+    items = records
+      .filter(x => x.sessionId === r.sessionId)
+      .sort((a,b) => b.ts - a.ts)
+      .map(x => ({ name: x.name, sets: x.sets.map(s => ({ w: s.w, r: s.r })) }));
+    defName = cnDate(r.date) + ' 训练';
+  }else{
+    items = [{ name: r.name, sets: r.sets.map(s => ({ w: s.w, r: s.r })) }];
+    defName = r.name;
+  }
+
+  openNameTemplate(items, defName, null);
 }
 
 /* =========================================================
@@ -1429,21 +1520,21 @@ document.querySelectorAll('.tabbar button').forEach(btn => {
 });
 
 /* =========================================================
-   体重设置
+   记录体重
    ========================================================= */
-$('#weightInput').addEventListener('change', e => {
-  const v = Number(e.target.value);
-  if(v > 0 && v < 400){
-    bodyWeight = v;
-    saveWeight();
-    toast('体重已保存');
-  }else{
-    e.target.value = bodyWeight;
-  }
-});
+function saveWeightEntry(){
+  const kg = Number($('#weightInput').value);
+  const date = $('#weightDate').value || todayStr();
+  if(!(kg > 0 && kg < 400)){ toast('请填写有效的体重'); return; }
+  recordWeight(kg, date);
+  renderWeight();
+  toast('已记录 ' + kg + ' kg');
+}
 
-/* 动作进度：切换动作 */
-$('#progSel').addEventListener('change', e => renderProg(e.target.value));
+$('#weightSave').onclick = saveWeightEntry;
+$('#weightInput').addEventListener('keydown', e => {
+  if(e.key === 'Enter'){ e.preventDefault(); saveWeightEntry(); }
+});
 
 /* =========================================================
    上次成绩对比
@@ -1603,7 +1694,7 @@ function exportJSON(){
   if(!records.length){ toast('还没有可导出的数据'); return; }
   download(
     '训练日志_' + stamp() + '.json',
-    JSON.stringify({ exportedAt: new Date().toISOString(), bodyWeight, records }, null, 2),
+    JSON.stringify({ exportedAt: new Date().toISOString(), bodyWeight, records, weights }, null, 2),
     'application/json'
   );
   toast('已导出 JSON');
@@ -1670,6 +1761,19 @@ function importJSON(){
         bodyWeight = Number(data.bodyWeight) || 70;
         saveWeight();
       }
+
+      /* 合并备份里的体重记录 */
+      if(data && Array.isArray(data.weights)){
+        const has = new Set(weights.map(w => w.date));
+        data.weights.forEach(w => {
+          if(w && w.date && Number(w.kg) > 0 && !has.has(w.date)){
+            weights.push({ date: w.date, kg: Number(w.kg), ts: Number(w.ts) || Date.now() });
+          }
+        });
+        weights.sort((a,b) => a.date.localeCompare(b.date));
+        persistWeights();
+      }
+
       persist();
       renderAll();
       toast('已导入 ' + fresh.length + ' 条记录');
@@ -1680,6 +1784,25 @@ function importJSON(){
 
   picker.click();
 }
+
+/* =========================================================
+   禁用双指缩放 / 双击放大
+   ========================================================= */
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('gesturechange', e => e.preventDefault());
+
+let tapTime = 0, tapX = 0, tapY = 0;
+document.addEventListener('touchend', e => {
+  const t = e.changedTouches && e.changedTouches[0];
+  if(!t) return;
+  const now = Date.now();
+  if(now - tapTime < 300 &&
+     Math.abs(t.clientX - tapX) < 30 &&
+     Math.abs(t.clientY - tapY) < 30){
+    e.preventDefault();
+  }
+  tapTime = now; tapX = t.clientX; tapY = t.clientY;
+}, { passive: false });
 
 /* =========================================================
    启动
