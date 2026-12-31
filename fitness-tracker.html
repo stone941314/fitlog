@@ -391,10 +391,16 @@
       </button>
     </div>
 
-    <button class="btn btn-ghost" style="margin-top:10px;padding:13px;font-size:14px" onclick="openRest()">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>
-      组间休息计时
-    </button>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+      <button class="btn btn-ghost" style="padding:13px;font-size:14px" onclick="openRest()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>
+        组间休息
+      </button>
+      <button class="btn btn-ghost" style="padding:13px;font-size:14px" onclick="openTemplates(true)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        训练模板
+      </button>
+    </div>
 
     <div class="section-title">今天的训练</div>
     <div id="todayList"></div>
@@ -1076,13 +1082,13 @@ function paintSession(){
     '<div class="sheet-head"><h3>本次训练</h3>' +
       '<button class="sheet-close" onclick="closeSession()">×</button></div>' +
 
-    '<div class="field" style="margin-bottom:0"><label>已添加的动作</label>' +
-      '<div id="draftList"></div></div>' +
-
-    '<div class="row2" style="margin-top:10px">' +
+    '<div class="row2" style="margin-bottom:16px">' +
       '<button class="btn btn-ghost" style="padding:12px;font-size:13px" onclick="openTemplates()">载入模板</button>' +
       '<button class="btn btn-ghost" style="padding:12px;font-size:13px" onclick="openSaveTemplate()">存为模板</button>' +
     '</div>' +
+
+    '<div class="field" style="margin-bottom:0"><label>已添加的动作</label>' +
+      '<div id="draftList"></div></div>' +
 
     '<div class="hr"><span>添加动作</span></div>' +
 
@@ -1302,7 +1308,9 @@ function openStrengthEdit(r){
 /* =========================================================
    训练计划模板
    ========================================================= */
-function openTemplates(){
+function openTemplates(standalone){
+  if(!draft) draft = { items: [], note: '' };
+
   const list = templates.length
     ? templates.map((t, ti) =>
         '<div class="tplitem">' +
@@ -1314,15 +1322,17 @@ function openTemplates(){
             '<button class="del" data-tdel="' + ti + '">删除</button>' +
           '</div>' +
         '</div>').join('')
-    : '<div class="empty" style="padding:24px;font-size:13px">还没有模板<br>在本次训练里点「存为模板」即可创建</div>';
+    : '<div class="empty" style="padding:24px;font-size:13px">还没有模板<br>在「本次训练」里点「存为模板」即可创建</div>';
 
   openSheet(
     '<div class="sheet-head"><h3>训练模板</h3>' +
       '<button class="sheet-close" onclick="closeSheet()">×</button></div>' +
     list +
     '<div class="saveline">' +
-      '<button class="btn btn-ghost" onclick="paintSession()">返回训练</button>' +
-      '<button class="btn btn-primary" onclick="closeSheet()">关闭</button>' +
+      '<button class="btn btn-ghost" onclick="' + (standalone ? 'closeSheet()' : 'paintSession()') + '">' +
+        (standalone ? '关闭' : '返回训练') + '</button>' +
+      '<button class="btn btn-primary" onclick="paintSession()">' +
+        (standalone ? '开始训练' : '继续训练') + '</button>' +
     '</div>'
   );
 
