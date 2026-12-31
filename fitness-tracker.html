@@ -107,7 +107,7 @@
   .dot.cardio{background:var(--orange)}
   .dot.strength{background:var(--green)}
   .entry-name{font-weight:600;font-size:15px}
-  .entry-time{margin-left:auto;color:var(--muted);font-size:12px;padding-right:24px}
+  .entry-time{margin-left:auto;color:var(--muted);font-size:12px}
   .entry-meta{color:var(--muted);font-size:13px;margin-top:4px}
   .entry-meta b{color:var(--text);font-weight:600}
   .setline{
@@ -118,12 +118,13 @@
     font-size:12px;color:#cbd6e6;font-variant-numeric:tabular-nums;
   }
   .setpill i{color:var(--muted);font-style:normal;font-size:11px;margin-right:3px}
-  .entry-x{
-    position:absolute;top:10px;right:8px;
+  .entry-acts{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
+  .eact{
     background:none;border:none;color:var(--muted);
-    font-size:20px;line-height:1;padding:2px 8px;border-radius:8px;
+    font-size:12px;padding:4px 9px;border-radius:8px;
   }
-  .entry-x:active{background:rgba(255,255,255,.06)}
+  .eact:active{background:rgba(255,255,255,.07)}
+  .eact.del{color:#fca5a5}
 
   .empty{
     text-align:center;padding:34px 16px;color:var(--muted);font-size:14px;
@@ -239,6 +240,56 @@
   .saveline{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-top:20px}
   .saveline .btn-ghost{width:auto;padding:16px 22px}
 
+  /* ---------- 本次训练 ---------- */
+  .hr{
+    display:flex;align-items:center;gap:10px;margin:22px 0 14px;
+    color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.5px;
+  }
+  .hr::before,.hr::after{content:'';height:1px;background:var(--line);flex:1}
+  .draftitem{
+    display:flex;align-items:center;gap:10px;
+    background:var(--card2);border:1px solid var(--line);
+    border-radius:12px;padding:10px 12px;
+  }
+  .draftitem + .draftitem{margin-top:8px}
+  .di-main{min-width:0;flex:1}
+  .di-name{font-size:14px;font-weight:600}
+  .di-meta{
+    font-size:11.5px;color:var(--muted);margin-top:2px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .di-x{background:none;border:none;color:var(--muted);font-size:20px;line-height:1;padding:0 4px}
+  .di-x:active{color:#f87171}
+
+  /* 历史里的一次训练分组 */
+  .session{position:relative;padding-left:13px;margin-top:9px}
+  .session::before{
+    content:'';position:absolute;left:2px;top:8px;bottom:8px;
+    width:2px;border-radius:2px;background:rgba(74,222,128,.3);
+  }
+  .session .sh{
+    display:flex;align-items:center;gap:8px;
+    font-size:11.5px;color:var(--muted);margin:0 0 7px 2px;
+  }
+  .session .sh .sh-t{color:var(--green);font-weight:600;font-size:12px}
+  .session .sh span + span::before{content:'·';margin-right:7px;color:#3b4655}
+
+  .entry{cursor:pointer}
+  .entry:active{border-color:rgba(74,222,128,.35)}
+
+  /* ---------- 模板 ---------- */
+  .tplitem{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+  .tplitem + .tplitem{margin-top:8px}
+  .tpl-name{font-weight:600;font-size:14px}
+  .tpl-meta{font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.65}
+  .tpl-act{display:flex;gap:8px;margin-top:9px}
+  .tpl-act button{
+    flex:1;border-radius:10px;padding:9px;font-size:12.5px;
+    border:1px solid var(--line);background:var(--card);color:var(--text);
+  }
+  .tpl-act .del{color:#fca5a5;border-color:rgba(248,113,113,.35);background:rgba(248,113,113,.08)}
+  .prog-leg{font-size:11px;color:var(--muted);margin-top:8px;text-align:center;line-height:1.6}
+
   /* ---------- 动作库 ---------- */
   .lib-t{
     font-size:11px;font-weight:600;color:var(--muted);
@@ -334,7 +385,7 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
         记录有氧
       </button>
-      <button class="btn btn-strength" onclick="openStrength()">
+      <button class="btn btn-strength" onclick="openSession()">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>
         力量训练
       </button>
@@ -383,6 +434,14 @@
         <span>6 天前</span>
         <span>今天</span>
       </div>
+    </div>
+
+    <div class="section-title">动作进度</div>
+    <div class="card">
+      <select id="progSel" style="margin-bottom:12px"></select>
+      <div id="progChart"></div>
+      <div class="prog-leg">柱高 = 当次总容量 · 数字 = 最重单组（kg）</div>
+      <div id="progBest"></div>
     </div>
 
     <div class="section-title">累计数据</div>
@@ -494,6 +553,19 @@ function renderLiftLibrary(part){
 let records = loadRecords();
 let bodyWeight = Number(localStorage.getItem(WKEY)) || 70;
 
+const TKEY = 'fit_templates_v1';
+let templates = loadTemplates();
+
+function loadTemplates(){
+  try{
+    const a = JSON.parse(localStorage.getItem(TKEY) || '[]');
+    return Array.isArray(a) ? a : [];
+  }catch(e){ return []; }
+}
+function persistTemplates(){
+  try{ localStorage.setItem(TKEY, JSON.stringify(templates)); }catch(e){}
+}
+
 function loadRecords(){
   try{
     const a = JSON.parse(localStorage.getItem(KEY) || '[]');
@@ -542,6 +614,11 @@ function volumeOf(r){
   if(!r.sets) return 0;
   return r.sets.reduce((s, x) => s + (Number(x.w)||0) * (Number(x.r)||0), 0);
 }
+/* 一次训练 = 一个 sessionId；旧记录没有该字段则各自算一次 */
+function sessionKey(r){ return r.sessionId || ('one:' + r.id); }
+function countSessions(list){
+  return new Set(list.map(sessionKey)).size;
+}
 function toast(msg){
   const t = $('#toast');
   t.textContent = msg;
@@ -570,12 +647,38 @@ function renderHome(){
   if(!list.length){
     box.innerHTML = '<div class="empty"><span class="ico">🏃</span>今天还没有训练记录<br>点击上方按钮开始记录</div>';
   }else{
-    box.innerHTML = list.map(entryHTML).join('');
+    box.innerHTML = listHTML(list);
   }
 
   $('#barSub').textContent = cnDate(today) + ' ' + weekName(today);
   $('#barBadge').textContent = list.length + ' 条记录';
   bindEntryActions();
+}
+
+/* 把同一次训练（相同 sessionId）的记录包成一组 */
+function listHTML(list){
+  const groups = [];
+  let cur = null;
+  list.forEach(r => {
+    if(r.sessionId && cur && cur.sid === r.sessionId){
+      cur.recs.push(r);
+    }else{
+      cur = { sid: r.sessionId || null, recs: [r] };
+      groups.push(cur);
+    }
+  });
+
+  return groups.map(g => {
+    if(!g.sid) return entryHTML(g.recs[0]);
+    const vol = Math.round(g.recs.reduce((s, r) => s + volumeOf(r), 0));
+    const head =
+      '<div class="sh">' +
+        '<span class="sh-t">本次训练</span>' +
+        '<span>' + g.recs.length + ' 个动作</span>' +
+        (vol ? '<span>容量 ' + vol + ' kg</span>' : '') +
+      '</div>';
+    return '<div class="session">' + head + g.recs.map(entryHTML).join('') + '</div>';
+  }).join('');
 }
 
 /* =========================================================
@@ -607,19 +710,23 @@ function entryHTML(r){
 
   const note = r.note ? '<div class="entry-meta" style="margin-top:6px;font-style:italic">' + esc(r.note) + '</div>' : '';
 
-  return '<div class="entry">' +
-    '<button class="entry-x" data-del="' + r.id + '">×</button>' +
+  return '<div class="entry" data-edit="' + r.id + '">' +
     '<div class="entry-h">' +
       '<span class="dot ' + r.type + '"></span>' +
       '<span class="entry-name">' + esc(name) + '</span>' +
       '<span class="entry-time">' + timeOf(r.ts) + '</span>' +
     '</div>' + meta + sets + note +
+    '<div class="entry-acts">' +
+      '<button class="eact" data-edit-btn="' + r.id + '">编辑</button>' +
+      '<button class="eact del" data-del="' + r.id + '">删除</button>' +
+    '</div>' +
   '</div>';
 }
 
 function bindEntryActions(){
   document.querySelectorAll('[data-del]').forEach(btn => {
-    btn.onclick = () => {
+    btn.onclick = e => {
+      e.stopPropagation();
       const id = btn.getAttribute('data-del');
       if(!confirm('删除这条训练记录？')) return;
       records = records.filter(r => r.id !== id);
@@ -627,6 +734,23 @@ function bindEntryActions(){
       toast('已删除');
     };
   });
+  document.querySelectorAll('[data-edit-btn]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation();
+      editRecord(btn.getAttribute('data-edit-btn'));
+    };
+  });
+  document.querySelectorAll('[data-edit]').forEach(el => {
+    el.onclick = () => editRecord(el.getAttribute('data-edit'));
+  });
+}
+
+/* 点击记录 → 重新打开表单修改 */
+function editRecord(id){
+  const r = records.find(x => x.id === id);
+  if(!r) return;
+  if(r.type === 'cardio') openCardio(r);
+  else openStrengthEdit(r);
 }
 
 /* =========================================================
@@ -647,7 +771,8 @@ function renderHistory(){
     const cardioMin = list.filter(r => r.type === 'cardio')
                           .reduce((s,r) => s + (Number(r.duration)||0), 0);
     const summary = [];
-    if(list.length) summary.push(list.length + ' 项');
+    summary.push(countSessions(list) + ' 次训练');
+    summary.push(list.length + ' 个动作');
     if(cardioMin) summary.push('有氧 ' + cardioMin + ' 分钟');
 
     return '<div class="daygroup">' +
@@ -656,7 +781,7 @@ function renderHistory(){
         '<span class="w">' + weekName(date) + '</span>' +
         '<span class="cnt">' + summary.join(' · ') + '</span>' +
       '</div>' +
-      list.map(entryHTML).join('') +
+      listHTML(list) +
     '</div>';
   }).join('');
 
@@ -684,7 +809,7 @@ function renderStats(){
   for(let i = 6; i >= 0; i--){
     const d = new Date(); d.setDate(d.getDate() - i);
     const ds = fmtDate(d);
-    const n = records.filter(r => r.date === ds).length;
+    const n = countSessions(records.filter(r => r.date === ds));
     bars.push({ label: i === 0 ? '今' : (d.getMonth()+1) + '/' + d.getDate(), n });
   }
   const max = Math.max(1, ...bars.map(b => b.n));
@@ -703,12 +828,91 @@ function renderStats(){
   const tVol = records.reduce((s,r) => s + volumeOf(r), 0);
   const tKcal = records.reduce((s,r) => s + (Number(r.calories)||0), 0);
 
-  $('#tCount').textContent = records.length + ' 次';
+  $('#tCount').textContent = countSessions(records) + ' 次';
   $('#tMin').textContent = tMin + ' 分钟';
   $('#tVol').textContent = Math.round(tVol).toLocaleString() + ' kg';
   $('#tKcal').textContent = tKcal + ' kcal';
 
   $('#weightInput').value = bodyWeight;
+
+  renderProgOptions();
+}
+
+/* =========================================================
+   动作进度曲线
+   ========================================================= */
+function renderProgOptions(){
+  const sel = $('#progSel');
+  if(!sel) return;
+
+  const lifts = records.filter(r => r.type === 'strength');
+  const counts = {};
+  lifts.forEach(r => { counts[r.name] = (counts[r.name] || 0) + 1; });
+  const names = Object.keys(counts).sort((a,b) => counts[b] - counts[a]);
+
+  if(!names.length){
+    sel.innerHTML = '<option>暂无动作</option>';
+    sel.disabled = true;
+    $('#progChart').innerHTML =
+      '<div class="empty" style="padding:24px 12px;font-size:13px">还没有力量训练记录</div>';
+    $('#progBest').innerHTML = '';
+    return;
+  }
+
+  sel.disabled = false;
+  const prev = sel.value;
+  sel.innerHTML = names.map(n =>
+    '<option value="' + esc(n) + '">' + esc(n) + '（' + counts[n] + ' 次）</option>').join('');
+  if(prev && names.indexOf(prev) >= 0) sel.value = prev;
+
+  renderProg(sel.value);
+}
+
+function renderProg(name){
+  const box = $('#progChart');
+  const best = $('#progBest');
+  const his = records
+    .filter(r => r.type === 'strength' && r.name === name)
+    .sort((a,b) => a.ts - b.ts);
+
+  const recent = his.slice(-10);
+  const vols = recent.map(volumeOf);
+  const maxW = recent.map(r => Math.max(0, ...r.sets.map(s => Number(s.w) || 0)));
+  const topVol = Math.max(1, ...vols);
+
+  box.innerHTML = '<div class="chart">' + recent.map((r, i) => {
+    const h = vols[i] ? Math.max(10, Math.round(vols[i] / topVol * 88)) : 4;
+    const d = new Date(r.date + 'T00:00:00');
+    const lab = (d.getMonth()+1) + '/' + d.getDate();
+    return '<div class="col">' +
+      '<span class="cv">' + (maxW[i] ? maxW[i] : '自重') + '</span>' +
+      '<div class="bar' + (vols[i] ? '' : ' zero') + '" style="height:' + h + 'px"></div>' +
+      '<span class="cl">' + lab + '</span>' +
+    '</div>';
+  }).join('') + '</div>';
+
+  const allBestW = Math.max(0, ...his.map(r => Math.max(0, ...r.sets.map(s => Number(s.w) || 0))));
+  const allBestV = Math.round(Math.max(...his.map(volumeOf)));
+  const last = his[his.length - 1];
+  const lastVol = Math.round(volumeOf(last));
+  const lastMax = maxW[maxW.length - 1];
+
+  let cmp = '';
+  if(his.length > 1){
+    const prevMax = Math.max(0, ...his[his.length - 2].sets.map(s => Number(s.w) || 0));
+    const diff = lastMax - prevMax;
+    if(diff > 0) cmp = ' · 较上次 <span style="color:var(--green);font-weight:600">+' + diff + ' kg</span>';
+    else if(diff < 0) cmp = ' · 较上次 ' + diff + ' kg';
+    else cmp = ' · 与上次持平';
+  }
+
+  best.innerHTML =
+    '<div class="kv"><span>最佳单组</span><b>' + allBestW + ' kg</b></div>' +
+    '<div class="kv"><span>最佳容量</span><b>' + allBestV + ' kg</b></div>' +
+    '<div class="kv"><span>最近一次</span><b>' + cnDate(last.date) + ' · ' +
+      lastVol + ' kg' + (lastMax ? '（最重 ' + lastMax + ' kg）' : '') + '</b></div>' +
+    '<div style="font-size:12px;color:var(--muted);margin-top:9px">共 ' + his.length +
+      ' 次记录' + cmp + '</div>';
 }
 
 /* =========================================================
@@ -739,41 +943,47 @@ function closeSheet(){
 /* =========================================================
    有氧记录表单
    ========================================================= */
-function openCardio(){
+function openCardio(rec){
+  const edit = !!rec;
   openSheet(
-    '<div class="sheet-head"><h3>记录有氧</h3>' +
+    '<div class="sheet-head"><h3>' + (edit ? '修改有氧' : '记录有氧') + '</h3>' +
       '<button class="sheet-close" onclick="closeSheet()">×</button></div>' +
 
     '<div class="field"><label>运动类型</label>' +
       '<div class="chips" id="typeChips">' +
-        CARDIO_TYPES.map((t,i) =>
-          '<button class="chip orange' + (i === 0 ? ' active' : '') + '" data-t="' + t + '">' + t + '</button>'
+        CARDIO_TYPES.map(t =>
+          '<button class="chip orange' + (edit ? (rec.exercise === t ? ' active' : '') : (t === CARDIO_TYPES[0] ? ' active' : '')) +
+            '" data-t="' + t + '">' + t + '</button>'
         ).join('') +
       '</div></div>' +
 
     '<div class="field"><label>时长</label>' +
-      '<div class="unit"><input type="number" inputmode="numeric" id="cDuration" placeholder="30">' +
+      '<div class="unit"><input type="number" inputmode="numeric" id="cDuration" placeholder="30" value="' +
+        (edit && rec.duration ? rec.duration : '') + '">' +
       '<span class="u">分钟</span></div></div>' +
 
     '<div class="row2">' +
       '<div class="field"><label>距离（可选）</label>' +
-        '<div class="unit"><input type="number" inputmode="decimal" id="cDistance" placeholder="5.0">' +
+        '<div class="unit"><input type="number" inputmode="decimal" id="cDistance" placeholder="5.0" value="' +
+          (edit && rec.distance ? rec.distance : '') + '">' +
         '<span class="u">km</span></div></div>' +
       '<div class="field"><label>平均心率（可选）</label>' +
-        '<div class="unit"><input type="number" inputmode="numeric" id="cHeart" placeholder="140">' +
+        '<div class="unit"><input type="number" inputmode="numeric" id="cHeart" placeholder="140" value="' +
+          (edit && rec.heartRate ? rec.heartRate : '') + '">' +
         '<span class="u">bpm</span></div></div>' +
     '</div>' +
 
     '<div class="field"><label>消耗卡路里（留空自动估算）</label>' +
-      '<div class="unit"><input type="number" inputmode="numeric" id="cCalories" placeholder="自动">' +
+      '<div class="unit"><input type="number" inputmode="numeric" id="cCalories" placeholder="自动" value="' +
+        (edit && rec.calories ? rec.calories : '') + '">' +
       '<span class="u">kcal</span></div></div>' +
 
     '<div class="field"><label>备注（可选）</label>' +
-      '<textarea id="cNote" placeholder="今天状态不错…"></textarea></div>' +
+      '<textarea id="cNote" placeholder="今天状态不错…">' + (edit ? esc(rec.note || '') : '') + '</textarea></div>' +
 
     '<div class="saveline">' +
       '<button class="btn btn-ghost" onclick="closeSheet()">取消</button>' +
-      '<button class="btn btn-primary" id="cSave">保存记录</button>' +
+      '<button class="btn btn-primary" id="cSave">' + (edit ? '保存修改' : '保存记录') + '</button>' +
     '</div>'
   );
 
@@ -795,29 +1005,43 @@ function openCardio(){
     if(!calories){
       calories = Math.round((MET[type] || 5) * bodyWeight * (duration / 60));
     }
+    const note = $('#cNote').value.trim();
 
-    records.push({
-      id: 'r' + Date.now() + Math.random().toString(36).slice(2, 7),
-      type: 'cardio',
-      date: todayStr(),
-      ts: Date.now(),
-      exercise: type,
-      duration, distance, heartRate, calories,
-      note: $('#cNote').value.trim()
-    });
+    if(edit){
+      rec.exercise = type;
+      rec.duration = duration;
+      rec.distance = distance;
+      rec.heartRate = heartRate;
+      rec.calories = calories;
+      rec.note = note;
+    }else{
+      records.push({
+        id: 'r' + Date.now() + Math.random().toString(36).slice(2, 7),
+        type: 'cardio',
+        date: todayStr(),
+        ts: Date.now(),
+        exercise: type,
+        duration, distance, heartRate, calories,
+        note
+      });
+    }
     persist(); renderAll(); closeSheet();
-    toast('已保存 ' + type);
+    toast(edit ? '已修改' : '已保存 ' + type);
   };
 }
 
 /* =========================================================
-   力量训练表单
+   力量训练 · 本次训练（一次可连续添加多个动作）
    ========================================================= */
-function setRowHTML(i){
+let draft = null;   // { items:[{name,sets:[{w,r}]}], note:'' }
+
+function setRowHTML(i, w, r){
   return '<div class="setrow">' +
     '<span class="setidx">' + (i+1) + '</span>' +
-    '<input type="number" inputmode="decimal" class="sw" placeholder="重量 kg">' +
-    '<input type="number" inputmode="numeric" class="sr" placeholder="次数">' +
+    '<input type="number" inputmode="decimal" class="sw" placeholder="重量 kg"' +
+      (w ? ' value="' + w + '"' : '') + '>' +
+    '<input type="number" inputmode="numeric" class="sr" placeholder="次数"' +
+      (r ? ' value="' + r + '"' : '') + '>' +
     '<button class="delset" type="button">×</button>' +
   '</div>';
 }
@@ -827,10 +1051,40 @@ function renumberSets(){
     .forEach((el, i) => el.textContent = i + 1);
 }
 
-function openStrength(){
+function collectSets(){
+  const sets = [];
+  document.querySelectorAll('#setArea .setrow').forEach(row => {
+    const w = Number(row.querySelector('.sw').value) || 0;
+    const r = Number(row.querySelector('.sr').value) || 0;
+    if(r > 0) sets.push({ w, r });
+  });
+  return sets;
+}
+
+function setsText(sets){
+  return sets.map(s => (s.w ? s.w + 'kg' : '自重') + '×' + (s.r || 0)).join(' / ');
+}
+
+function openSession(){
+  draft = { items: [], note: '' };
+  paintSession();
+}
+
+function paintSession(){
+  if(!draft) draft = { items: [], note: '' };
   openSheet(
-    '<div class="sheet-head"><h3>力量训练</h3>' +
-      '<button class="sheet-close" onclick="closeSheet()">×</button></div>' +
+    '<div class="sheet-head"><h3>本次训练</h3>' +
+      '<button class="sheet-close" onclick="closeSession()">×</button></div>' +
+
+    '<div class="field" style="margin-bottom:0"><label>已添加的动作</label>' +
+      '<div id="draftList"></div></div>' +
+
+    '<div class="row2" style="margin-top:10px">' +
+      '<button class="btn btn-ghost" style="padding:12px;font-size:13px" onclick="openTemplates()">载入模板</button>' +
+      '<button class="btn btn-ghost" style="padding:12px;font-size:13px" onclick="openSaveTemplate()">存为模板</button>' +
+    '</div>' +
+
+    '<div class="hr"><span>添加动作</span></div>' +
 
     '<div class="field"><label>部位</label>' +
       '<div class="chips" id="partChips">' +
@@ -851,12 +1105,14 @@ function openStrength(){
       '<button class="addset" type="button" id="addSet">＋ 添加一组</button>' +
     '</div>' +
 
-    '<div class="field"><label>备注（可选）</label>' +
-      '<textarea id="lNote" placeholder="感觉、RPE、间歇时间…"></textarea></div>' +
+    '<button class="btn btn-ghost" id="addDraft" style="font-size:14px;padding:14px">＋ 加入本次训练</button>' +
+
+    '<div class="field" style="margin-top:16px;margin-bottom:0"><label>本次备注（可选）</label>' +
+      '<textarea id="dNote" placeholder="今天状态、整体感受…">' + esc(draft.note) + '</textarea></div>' +
 
     '<div class="saveline">' +
-      '<button class="btn btn-ghost" onclick="closeSheet()">取消</button>' +
-      '<button class="btn btn-primary" id="lSave">保存记录</button>' +
+      '<button class="btn btn-ghost" onclick="closeSession()">取消</button>' +
+      '<button class="btn btn-primary" id="dSave">完成训练</button>' +
     '</div>'
   );
 
@@ -898,28 +1154,240 @@ function openStrength(){
     renumberSets();
   });
 
+  $('#addDraft').onclick = addDraftItem;
+  $('#dNote').addEventListener('input', e => { draft.note = e.target.value; });
+  $('#dSave').onclick = finishSession;
+
+  paintDraftList();
+}
+
+function addDraftItem(){
+  const name = $('#lName').value.trim();
+  if(!name){ toast('请填写动作名称'); return; }
+  const sets = collectSets();
+  if(!sets.length){ toast('请至少填写一组的次数'); return; }
+
+  const idx = draft.items.findIndex(x => x.name === name);
+  const item = { name, sets };
+  if(idx >= 0) draft.items[idx] = item;
+  else draft.items.push(item);
+
+  /* 清空表单，方便接着加下一个动作 */
+  $('#lName').value = '';
+  $('#lastLift').style.display = 'none';
+  $('#setArea').innerHTML = setRowHTML(0) + setRowHTML(1) + setRowHTML(2);
+  document.querySelectorAll('#liftLib .chip.active').forEach(x => x.classList.remove('active'));
+
+  paintDraftList();
+  toast('已加入 ' + name);
+}
+
+function paintDraftList(){
+  const box = $('#draftList');
+  if(!box) return;
+
+  if(!draft.items.length){
+    box.innerHTML = '<div class="empty" style="padding:16px;font-size:13px">还没有动作，从下方添加</div>';
+  }else{
+    box.innerHTML = draft.items.map((it, i) =>
+      '<div class="draftitem">' +
+        '<div class="di-main">' +
+          '<div class="di-name">' + esc(it.name) + '</div>' +
+          '<div class="di-meta">' + it.sets.length + ' 组 · ' + esc(setsText(it.sets)) + '</div>' +
+        '</div>' +
+        '<button class="di-x" type="button" data-di="' + i + '">×</button>' +
+      '</div>').join('');
+
+    box.querySelectorAll('[data-di]').forEach(b => {
+      b.onclick = () => {
+        draft.items.splice(Number(b.getAttribute('data-di')), 1);
+        paintDraftList();
+      };
+    });
+  }
+
+  const btn = $('#dSave');
+  if(btn) btn.textContent = draft.items.length
+    ? '完成训练（' + draft.items.length + ' 个动作）' : '完成训练';
+}
+
+function finishSession(){
+  if(!draft.items.length){ toast('先添加至少一个动作'); return; }
+
+  const sid = 's' + Date.now();
+  const base = Date.now();
+  const note = ($('#dNote') && $('#dNote').value.trim()) || '';
+
+  draft.items.forEach((it, i) => {
+    records.push({
+      id: 'r' + base + i + Math.random().toString(36).slice(2, 6),
+      type: 'strength',
+      date: todayStr(),
+      ts: base - i * 1000,
+      name: it.name,
+      sets: it.sets.map(s => ({ w: s.w, r: s.r })),
+      note: note,
+      sessionId: sid
+    });
+  });
+
+  const count = draft.items.length;
+  draft = null;
+  persist(); renderAll(); closeSheet();
+  toast('已保存 ' + count + ' 个动作');
+}
+
+function closeSession(){
+  if(draft && draft.items.length && !confirm('本次训练还没保存，确定放弃？')) return;
+  draft = null;
+  closeSheet();
+}
+
+/* 修改已有的一条力量记录 */
+function openStrengthEdit(r){
+  openSheet(
+    '<div class="sheet-head"><h3>修改动作</h3>' +
+      '<button class="sheet-close" onclick="closeSheet()">×</button></div>' +
+
+    '<div class="field"><label>动作名称</label>' +
+      '<input type="text" id="lName" value="' + esc(r.name) + '" autocomplete="off">' +
+      '<div class="lastinfo" id="lastLift" style="display:none"></div></div>' +
+
+    '<div class="field"><label>组数明细</label>' +
+      '<div id="setArea">' +
+        r.sets.map((s, i) => setRowHTML(i, s.w, s.r)).join('') +
+      '</div>' +
+      '<button class="addset" type="button" id="addSet">＋ 添加一组</button>' +
+    '</div>' +
+
+    '<div class="field"><label>备注（可选）</label>' +
+      '<textarea id="lNote" placeholder="感觉、RPE、间歇时间…">' + esc(r.note || '') + '</textarea></div>' +
+
+    '<div class="saveline">' +
+      '<button class="btn btn-ghost" onclick="closeSheet()">取消</button>' +
+      '<button class="btn btn-primary" id="lSave">保存修改</button>' +
+    '</div>'
+  );
+
+  $('#lName').addEventListener('input', e => renderLastLift(e.target.value, r.id));
+  renderLastLift(r.name, r.id);
+
+  $('#addSet').onclick = () => {
+    const area = $('#setArea');
+    area.insertAdjacentHTML('beforeend', setRowHTML(area.children.length));
+  };
+
+  $('#setArea').addEventListener('click', e => {
+    if(!e.target.classList.contains('delset')) return;
+    const rows = document.querySelectorAll('#setArea .setrow');
+    if(rows.length <= 1){ toast('至少保留一组'); return; }
+    e.target.closest('.setrow').remove();
+    renumberSets();
+  });
+
   $('#lSave').onclick = () => {
     const name = $('#lName').value.trim();
     if(!name){ toast('请填写动作名称'); return; }
-
-    const sets = [];
-    document.querySelectorAll('#setArea .setrow').forEach(row => {
-      const w = Number(row.querySelector('.sw').value) || 0;
-      const r = Number(row.querySelector('.sr').value) || 0;
-      if(r > 0) sets.push({ w, r });
-    });
+    const sets = collectSets();
     if(!sets.length){ toast('请至少填写一组的次数'); return; }
 
-    records.push({
-      id: 'r' + Date.now() + Math.random().toString(36).slice(2, 7),
-      type: 'strength',
-      date: todayStr(),
-      ts: Date.now(),
-      name, sets,
-      note: $('#lNote').value.trim()
-    });
+    r.name = name;
+    r.sets = sets;
+    r.note = $('#lNote').value.trim();
     persist(); renderAll(); closeSheet();
-    toast('已保存 ' + name);
+    toast('已修改');
+  };
+}
+
+/* =========================================================
+   训练计划模板
+   ========================================================= */
+function openTemplates(){
+  const list = templates.length
+    ? templates.map((t, ti) =>
+        '<div class="tplitem">' +
+          '<div class="tpl-name">' + esc(t.name) + '</div>' +
+          '<div class="tpl-meta">' + t.items.length + ' 个动作 · ' +
+            esc(t.items.map(i => i.name).join('、')) + '</div>' +
+          '<div class="tpl-act">' +
+            '<button data-use="' + ti + '">载入本次训练</button>' +
+            '<button class="del" data-tdel="' + ti + '">删除</button>' +
+          '</div>' +
+        '</div>').join('')
+    : '<div class="empty" style="padding:24px;font-size:13px">还没有模板<br>在本次训练里点「存为模板」即可创建</div>';
+
+  openSheet(
+    '<div class="sheet-head"><h3>训练模板</h3>' +
+      '<button class="sheet-close" onclick="closeSheet()">×</button></div>' +
+    list +
+    '<div class="saveline">' +
+      '<button class="btn btn-ghost" onclick="paintSession()">返回训练</button>' +
+      '<button class="btn btn-primary" onclick="closeSheet()">关闭</button>' +
+    '</div>'
+  );
+
+  document.querySelectorAll('[data-use]').forEach(b => {
+    b.onclick = () => {
+      const t = templates[Number(b.getAttribute('data-use'))];
+      if(!t) return;
+      t.items.forEach(item => {
+        const copy = { name: item.name, sets: item.sets.map(s => ({ w: s.w, r: s.r })) };
+        const idx = draft.items.findIndex(x => x.name === item.name);
+        if(idx >= 0) draft.items[idx] = copy;
+        else draft.items.push(copy);
+      });
+      paintSession();
+      toast('已载入 ' + t.name);
+    };
+  });
+
+  document.querySelectorAll('[data-tdel]').forEach(b => {
+    b.onclick = () => {
+      const t = templates[Number(b.getAttribute('data-tdel'))];
+      if(!t) return;
+      if(!confirm('删除模板「' + t.name + '」？')) return;
+      templates = templates.filter(x => x.id !== t.id);
+      persistTemplates();
+      openTemplates();
+      toast('已删除模板');
+    };
+  });
+}
+
+function openSaveTemplate(){
+  if(!draft || !draft.items.length){ toast('先添加动作再存模板'); return; }
+
+  const def = '训练计划 ' + (templates.length + 1);
+  openSheet(
+    '<div class="sheet-head"><h3>存为模板</h3>' +
+      '<button class="sheet-close" onclick="paintSession()">×</button></div>' +
+
+    '<div class="field"><label>模板名称</label>' +
+      '<input type="text" id="tplName" value="' + esc(def) + '" autocomplete="off"></div>' +
+
+    '<p style="font-size:12px;color:var(--muted);line-height:1.75;margin:0 0 6px">' +
+      '将保存 ' + draft.items.length + ' 个动作：' +
+      esc(draft.items.map(i => i.name).join('、')) + '</p>' +
+
+    '<div class="saveline">' +
+      '<button class="btn btn-ghost" onclick="paintSession()">取消</button>' +
+      '<button class="btn btn-primary" id="tplSave">保存模板</button>' +
+    '</div>'
+  );
+
+  $('#tplSave').onclick = () => {
+    const name = $('#tplName').value.trim();
+    if(!name){ toast('请填写模板名称'); return; }
+
+    templates.push({
+      id: 't' + Date.now(),
+      name: name,
+      items: draft.items.map(i => ({ name: i.name, sets: i.sets.map(s => ({ w: s.w, r: s.r })) })),
+      ts: Date.now()
+    });
+    persistTemplates();
+    paintSession();
+    toast('已保存模板');
   };
 }
 
@@ -944,7 +1412,7 @@ document.querySelectorAll('.tabbar button').forEach(btn => {
       $('#barBadge').textContent = records.filter(r => r.date === t).length + ' 条记录';
     }else{
       $('#barSub').textContent = SUBS[view] || '';
-      $('#barBadge').textContent = records.length + ' 条记录';
+      $('#barBadge').textContent = countSessions(records) + ' 次训练';
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
@@ -964,22 +1432,25 @@ $('#weightInput').addEventListener('change', e => {
   }
 });
 
+/* 动作进度：切换动作 */
+$('#progSel').addEventListener('change', e => renderProg(e.target.value));
+
 /* =========================================================
    上次成绩对比
    ========================================================= */
-function liftHistory(name){
+function liftHistory(name, excludeId){
   return records
-    .filter(r => r.type === 'strength' && r.name === name)
+    .filter(r => r.type === 'strength' && r.name === name && r.id !== excludeId)
     .sort((a,b) => b.ts - a.ts);
 }
 
-function renderLastLift(rawName){
+function renderLastLift(rawName, excludeId){
   const box = $('#lastLift');
   if(!box) return;
   const name = (rawName || '').trim();
   if(!name){ box.style.display = 'none'; return; }
 
-  const his = liftHistory(name);
+  const his = liftHistory(name, excludeId);
   box.style.display = 'block';
 
   if(!his.length){

@@ -1,7 +1,7 @@
 /* 训练日志 · Service Worker
    策略：缓存优先，离线可用；后台静默更新缓存 */
 
-const CACHE = 'fitlog-v3';
+const CACHE = 'fitlog-v4';
 
 const ASSETS = [
   './fitness-tracker.html',
@@ -32,22 +32,40 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
 
+  const req = event.request;
+
+  // 页面本体走「网络优先」，保证更新后刷新即可看到新版本；离线时回退缓存
+  if (req.mode === 'navigate' || req.destination === 'document') {
+    event.respondWith(
+      fetch(req).then(res => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then(c => c.put(req, copy));
+        }
+        return res;
+      }).catch(() =>
+        caches.match(req).then(hit => hit || caches.match('./fitness-tracker.html'))
+      )
+    );
+    return;
+  }
+
   event.respondWith(
-    caches.match(event.request).then(cached => {
+    caches.match(req).then(cached => {
       if (cached) {
         // 命中缓存的同时，后台拉取新版本更新缓存
-        fetch(event.request).then(res => {
+        fetch(req).then(res => {
           if (res && res.ok) {
-            caches.open(CACHE).then(c => c.put(event.request, res.clone()));
+            caches.open(CACHE).then(c => c.put(req, res.clone()));
           }
         }).catch(() => {});
         return cached;
       }
 
-      return fetch(event.request).then(res => {
+      return fetch(req).then(res => {
         if (res && res.ok && res.type === 'basic') {
           const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(event.request, copy));
+          caches.open(CACHE).then(c => c.put(req, copy));
         }
         return res;
       }).catch(() => caches.match('./fitness-tracker.html'));
