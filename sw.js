@@ -1,7 +1,7 @@
 /* 训练日志 · Service Worker
    页面走网络优先，保证每次更新后打开即是新版；离线时回退缓存 */
 
-const CACHE = 'fitlog-v11';
+const CACHE = 'fitlog-v13';
 
 const ASSETS = [
   './fitness-tracker.html',

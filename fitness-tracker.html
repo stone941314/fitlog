@@ -354,11 +354,19 @@
   .lastinfo .pr{color:var(--green);font-weight:600}
   .lastinfo .setpill{margin-right:4px}
 
+  /* ---------- 表单内的组间休息 ---------- */
+  .rest-chips{
+    display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+    margin-top:10px;
+  }
+  .rest-chips .rc-lab{font-size:12px;color:var(--muted);margin-right:2px}
+  .rest-chips .chip{padding:7px 13px;font-size:12px}
+
   /* ---------- 休息计时 ---------- */
   .restbar{
-    position:fixed;left:50%;z-index:35;
-    bottom:calc(84px + env(safe-area-inset-bottom));
-    transform:translateX(-50%) translateY(160%);
+    position:fixed;left:50%;z-index:60;
+    top:calc(10px + env(safe-area-inset-top));
+    transform:translateX(-50%) translateY(-180%);
     display:flex;align-items:center;gap:9px;
     background:rgba(26,34,45,.97);
     border:1px solid rgba(74,222,128,.35);
@@ -530,7 +538,7 @@
       </p>
     </div>
 
-    <p class="ver">训练日志 v11</p>
+    <p class="ver">训练日志 v13</p>
   </div>
 </div>
 
@@ -1279,6 +1287,7 @@ function paintSession(){
         setRowHTML(0) + setRowHTML(1) + setRowHTML(2) +
       '</div>' +
       '<button class="addset" type="button" id="addSet">＋ 添加一组</button>' +
+      restChipsHTML() +
     '</div>' +
 
     '<button class="btn btn-ghost" id="addDraft" style="font-size:14px;padding:14px">＋ 加入本次训练</button>' +
@@ -1438,6 +1447,7 @@ function openStrengthEdit(r){
         r.sets.map((s, i) => setRowHTML(i, s.w, s.r)).join('') +
       '</div>' +
       '<button class="addset" type="button" id="addSet">＋ 添加一组</button>' +
+      restChipsHTML() +
     '</div>' +
 
     '<div class="field"><label>备注（可选）</label>' +
@@ -1737,6 +1747,14 @@ function openRest(){
     closeSheet();
     startRest(sec);
   };
+}
+
+/* 表单内的快捷休息按钮，训练过程中随时可点 */
+function restChipsHTML(){
+  const opts = [[60,'60s'],[90,'90s'],[120,'2min'],[180,'3min']];
+  return '<div class="rest-chips"><span class="rc-lab">组间休息</span>' +
+    opts.map(o => '<button type="button" class="chip" onclick="startRest(' + o[0] + ')">' + o[1] + '</button>').join('') +
+  '</div>';
 }
 
 function startRest(sec){
