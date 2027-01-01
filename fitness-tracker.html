@@ -132,12 +132,40 @@
   }
   .empty .ico{font-size:26px;display:block;margin-bottom:8px;opacity:.6}
 
-  /* ---------- 日期分组 ---------- */
-  .daygroup{margin-bottom:20px}
-  .dayhead{display:flex;align-items:baseline;gap:8px;margin-bottom:8px;padding:0 2px}
+  /* ---------- 日期分组（可点开查看当天） ---------- */
+  .daygroup{margin-bottom:9px}
+  .dayhead{
+    display:flex;align-items:center;gap:8px;
+    padding:12px 13px;border-radius:12px;
+    background:var(--card);border:1px solid var(--line);
+    cursor:pointer;
+  }
+  .dayhead:active{background:var(--card2)}
   .dayhead .d{font-size:14px;font-weight:600}
   .dayhead .w{font-size:12px;color:var(--muted)}
   .dayhead .cnt{margin-left:auto;font-size:12px;color:var(--muted)}
+  .chev{
+    flex:0 0 auto;width:7px;height:7px;margin-left:3px;
+    border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);
+    transform:rotate(45deg);transition:transform .2s ease;
+  }
+  .daygroup.open .chev{transform:rotate(-135deg)}
+  .daygroup.open .dayhead{
+    background:none;border-color:transparent;
+    padding:4px 2px 0;
+  }
+  .daybody{display:none;margin-top:8px}
+  .daygroup.open .daybody{display:block}
+
+  .hist-bar{
+    display:flex;align-items:center;justify-content:space-between;
+    gap:10px;margin:14px 0 4px;
+  }
+  .hist-tip{font-size:11.5px;color:var(--muted)}
+  #toggleAll{
+    background:none;border:none;color:var(--green);
+    font-size:12px;font-weight:600;padding:5px 2px;
+  }
 
   /* ---------- 统计 ---------- */
   .chart{
@@ -420,7 +448,11 @@
 <!-- ============ 历史 ============ -->
 <div class="page" id="page-history">
   <div class="wrap">
-    <div id="historyList" style="margin-top:14px"></div>
+    <div class="hist-bar">
+      <span class="hist-tip">点日期可展开查看当天训练</span>
+      <button id="toggleAll">全部展开</button>
+    </div>
+    <div id="historyList"></div>
   </div>
 </div>
 
@@ -799,18 +831,32 @@ function editRecord(id){
 }
 
 /* =========================================================
-   渲染：历史
+   渲染：历史（按天折叠，点开即可重新查看当天训练）
    ========================================================= */
+const openDays = {};       // { 'YYYY-MM-DD': true } 记住哪些天是展开的
+
+function toggleDay(date){
+  openDays[date] = !openDays[date];
+  renderHistory();
+}
+
 function renderHistory(){
   const box = $('#historyList');
   if(!records.length){
     box.innerHTML = '<div class="empty"><span class="ico">📋</span>还没有任何训练记录</div>';
+    updateToggleAll();
     return;
   }
   const groups = {};
   records.forEach(r => { (groups[r.date] = groups[r.date] || []).push(r); });
 
   const dates = Object.keys(groups).sort((a,b) => b.localeCompare(a));
+
+  /* 默认展开最近一天，其余收起 */
+  dates.forEach((d, i) => {
+    if(openDays[d] === undefined) openDays[d] = (i === 0);
+  });
+
   box.innerHTML = dates.map(date => {
     const list = groups[date].sort((a,b) => b.ts - a.ts);
     const cardioMin = list.filter(r => r.type === 'cardio')
@@ -820,18 +866,38 @@ function renderHistory(){
     summary.push(list.length + ' 个动作');
     if(cardioMin) summary.push('有氧 ' + cardioMin + ' 分钟');
 
-    return '<div class="daygroup">' +
-      '<div class="dayhead">' +
+    const open = !!openDays[date];
+
+    return '<div class="daygroup' + (open ? ' open' : '') + '">' +
+      '<div class="dayhead" onclick="toggleDay(\'' + date + '\')">' +
         '<span class="d">' + cnDate(date) + '</span>' +
         '<span class="w">' + weekName(date) + '</span>' +
         '<span class="cnt">' + summary.join(' · ') + '</span>' +
+        '<span class="chev"></span>' +
       '</div>' +
-      listHTML(list) +
+      '<div class="daybody">' + listHTML(list) + '</div>' +
     '</div>';
   }).join('');
 
+  updateToggleAll();
   bindEntryActions();
 }
+
+function updateToggleAll(){
+  const btn = $('#toggleAll');
+  if(!btn) return;
+  const dates = Object.keys(openDays);
+  const allOpen = dates.length > 0 && dates.every(d => openDays[d]);
+  btn.textContent = allOpen ? '全部收起' : '全部展开';
+}
+
+$('#toggleAll').onclick = () => {
+  const dates = Object.keys(openDays);
+  const allOpen = dates.length > 0 && dates.every(d => openDays[d]);
+  dates.forEach(d => { openDays[d] = !allOpen; });
+  renderHistory();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
 
 /* =========================================================
    渲染：统计

@@ -1,7 +1,7 @@
 /* 训练日志 · Service Worker
    策略：缓存优先，离线可用；后台静默更新缓存 */
 
-const CACHE = 'fitlog-v6';
+const CACHE = 'fitlog-v7';
 
 const ASSETS = [
   './fitness-tracker.html',
