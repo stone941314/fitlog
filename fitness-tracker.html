@@ -522,7 +522,7 @@
       </p>
     </div>
 
-    <p class="ver">训练日志 v8</p>
+    <p class="ver">训练日志 v9</p>
   </div>
 </div>
 
@@ -1886,6 +1886,15 @@ renderAll();
    ========================================================= */
 if('serviceWorker' in navigator &&
    (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
+  /* 新版本 Service Worker 接管时自动刷新一次，避免继续看到旧页面 */
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    let done = false;
+    try{ done = sessionStorage.getItem('fitlog_reloaded') === '1'; }catch(e){}
+    if(done) return;
+    try{ sessionStorage.setItem('fitlog_reloaded', '1'); }catch(e){}
+    location.reload();
+  });
+
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });

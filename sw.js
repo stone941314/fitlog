@@ -1,7 +1,7 @@
 /* 训练日志 · Service Worker
-   策略：缓存优先，离线可用；后台静默更新缓存 */
+   页面走网络优先，保证每次更新后打开即是新版；离线时回退缓存 */
 
-const CACHE = 'fitlog-v8';
+const CACHE = 'fitlog-v9';
 
 const ASSETS = [
   './fitness-tracker.html',
@@ -26,6 +26,14 @@ self.addEventListener('activate', event => {
         keys.filter(k => k !== CACHE).map(k => caches.delete(k))
       ))
       .then(() => self.clients.claim())
+      /* 新版接管后，把已经打开的旧页面刷新一次，用户无需手动操作 */
+      .then(() => self.clients.matchAll({ type: 'window' }))
+      .then(list => {
+        list.forEach(client => {
+          try { client.navigate(client.url); } catch (e) {}
+        });
+      })
+      .catch(() => {})
   );
 });
 
