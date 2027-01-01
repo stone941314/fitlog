@@ -331,6 +331,10 @@
     text-align:center;font-size:11px;color:#5b6779;
     margin:24px 0 6px;letter-spacing:.5px;
   }
+  .linkbtn{
+    background:none;border:none;color:var(--green);
+    font-size:12px;font-weight:600;padding:2px 0;
+  }
 
   /* ---------- 动作库 ---------- */
   .lib-t{
@@ -444,7 +448,10 @@
       </button>
     </div>
 
-    <div class="section-title">今天的训练</div>
+    <div class="section-title" style="display:flex;align-items:center;justify-content:space-between">
+      <span>今天的训练</span>
+      <button class="linkbtn" onclick="switchTab('history')">看历史记录 ›</button>
+    </div>
     <div id="todayList"></div>
   </div>
 </div>
@@ -517,12 +524,13 @@
         <button class="btn btn-ghost" style="padding:13px;font-size:14px" onclick="exportCSV()">导出 CSV</button>
       </div>
       <button class="btn btn-ghost" style="margin-top:10px;padding:13px;font-size:14px" onclick="importJSON()">导入 JSON 备份</button>
+      <button class="btn btn-ghost" style="margin-top:10px;padding:13px;font-size:14px" onclick="restoreBackup()">恢复上次自动备份</button>
       <p style="font-size:12px;color:var(--muted);margin-top:10px;line-height:1.6">
         JSON 可完整备份并恢复全部数据；CSV 可直接用 Excel 或表格软件打开。
       </p>
     </div>
 
-    <p class="ver">训练日志 v9</p>
+    <p class="ver">训练日志 v11</p>
   </div>
 </div>
 
@@ -642,13 +650,31 @@ function recordWeight(kg, date){
 }
 
 function loadRecords(){
+  let a = [];
   try{
-    const a = JSON.parse(localStorage.getItem(KEY) || '[]');
-    return Array.isArray(a) ? a : [];
-  }catch(e){ return []; }
+    a = JSON.parse(localStorage.getItem(KEY) || '[]');
+  }catch(e){ a = []; }
+  if(!Array.isArray(a)) a = [];
+
+  /* 主数据为空时，尝试从上一次的自动备份恢复 */
+  if(!a.length){
+    try{
+      const bak = JSON.parse(localStorage.getItem(KEY + '_bak') || '[]');
+      if(Array.isArray(bak) && bak.length){
+        localStorage.setItem(KEY, JSON.stringify(bak));
+        return bak;
+      }
+    }catch(e){}
+  }
+  return a;
 }
 function persist(){
-  try{ localStorage.setItem(KEY, JSON.stringify(records)); }catch(e){}
+  try{
+    /* 每次写入前把上一版留作备份，防止误清空 */
+    const old = localStorage.getItem(KEY);
+    if(old && old !== '[]') localStorage.setItem(KEY + '_bak', old);
+    localStorage.setItem(KEY, JSON.stringify(records));
+  }catch(e){}
 }
 function saveWeight(){
   try{ localStorage.setItem(WKEY, String(bodyWeight)); }catch(e){}
@@ -858,9 +884,9 @@ function renderHistory(){
 
   const dates = Object.keys(groups).sort((a,b) => b.localeCompare(a));
 
-  /* 默认展开最近一天，其余收起 */
-  dates.forEach((d, i) => {
-    if(openDays[d] === undefined) openDays[d] = (i === 0);
+  /* 默认全部展开，避免误以为记录消失；可手动收起 */
+  dates.forEach(d => {
+    if(openDays[d] === undefined) openDays[d] = true;
   });
 
   box.innerHTML = dates.map(date => {
@@ -1088,6 +1114,9 @@ function openCardio(rec){
     '<div class="sheet-head"><h3>' + (edit ? '修改有氧' : '记录有氧') + '</h3>' +
       '<button class="sheet-close" onclick="closeSheet()">×</button></div>' +
 
+    '<div class="field"><label>日期（可补录前几天）</label>' +
+      '<input type="date" id="cDate" value="' + (edit ? rec.date : todayStr()) + '"></div>' +
+
     '<div class="field"><label>运动类型</label>' +
       '<div class="chips" id="typeChips">' +
         CARDIO_TYPES.map(t =>
@@ -1145,6 +1174,7 @@ function openCardio(rec){
       calories = Math.round((MET[type] || 5) * bodyWeight * (duration / 60));
     }
     const note = $('#cNote').value.trim();
+    const date = ($('#cDate') && $('#cDate').value) || todayStr();
 
     if(edit){
       rec.exercise = type;
@@ -1153,12 +1183,16 @@ function openCardio(rec){
       rec.heartRate = heartRate;
       rec.calories = calories;
       rec.note = note;
+      if(rec.date !== date){
+        rec.date = date;
+        rec.ts = new Date(date + 'T' + timeOf(rec.ts) + ':00').getTime();
+      }
     }else{
       records.push({
         id: 'r' + Date.now() + Math.random().toString(36).slice(2, 7),
         type: 'cardio',
-        date: todayStr(),
-        ts: Date.now(),
+        date: date,
+        ts: date === todayStr() ? Date.now() : new Date(date + 'T12:00:00').getTime(),
         exercise: type,
         duration, distance, heartRate, calories,
         note
@@ -1205,20 +1239,23 @@ function setsText(sets){
 }
 
 function openSession(){
-  draft = { items: [], note: '' };
+  draft = { items: [], note: '', date: todayStr() };
   paintSession();
 }
 
 function paintSession(){
-  if(!draft) draft = { items: [], note: '' };
+  if(!draft) draft = { items: [], note: '', date: todayStr() };
   openSheet(
     '<div class="sheet-head"><h3>本次训练</h3>' +
       '<button class="sheet-close" onclick="closeSession()">×</button></div>' +
 
-    '<div class="row2" style="margin-bottom:16px">' +
+    '<div class="row2" style="margin-bottom:14px">' +
       '<button class="btn btn-ghost" style="padding:12px;font-size:13px" onclick="openTemplates()">载入模板</button>' +
       '<button class="btn btn-ghost" style="padding:12px;font-size:13px" onclick="openSaveTemplate()">存为模板</button>' +
     '</div>' +
+
+    '<div class="field"><label>训练日期（可补录前几天）</label>' +
+      '<input type="date" id="sDate" value="' + (draft.date || todayStr()) + '"></div>' +
 
     '<div class="field" style="margin-bottom:0"><label>已添加的动作</label>' +
       '<div id="draftList"></div></div>' +
@@ -1295,6 +1332,9 @@ function paintSession(){
 
   $('#addDraft').onclick = addDraftItem;
   $('#dNote').addEventListener('input', e => { draft.note = e.target.value; });
+  $('#sDate').addEventListener('change', e => {
+    draft.date = e.target.value || todayStr();
+  });
   $('#dSave').onclick = finishSession;
 
   paintDraftList();
@@ -1354,14 +1394,15 @@ function finishSession(){
   if(!draft.items.length){ toast('先添加至少一个动作'); return; }
 
   const sid = 's' + Date.now();
-  const base = Date.now();
+  const date = ($('#sDate') && $('#sDate').value) || draft.date || todayStr();
+  const base = new Date(date + 'T12:00:00').getTime();
   const note = ($('#dNote') && $('#dNote').value.trim()) || '';
 
   draft.items.forEach((it, i) => {
     records.push({
-      id: 'r' + base + i + Math.random().toString(36).slice(2, 6),
+      id: 'r' + Date.now() + i + Math.random().toString(36).slice(2, 6),
       type: 'strength',
-      date: todayStr(),
+      date: date,
       ts: base - i * 1000,
       name: it.name,
       sets: it.sets.map(s => ({ w: s.w, r: s.r })),
@@ -1570,25 +1611,27 @@ function saveRecordAsTemplate(id){
 const TITLES = { home: '训练日志', history: '训练记录', stats: '数据统计' };
 const SUBS   = { history: '按日期倒序', stats: '你的训练趋势' };
 
-document.querySelectorAll('.tabbar button').forEach(btn => {
-  btn.onclick = () => {
-    const view = btn.getAttribute('data-view');
-    document.querySelectorAll('.tabbar button').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-    $('#page-' + view).classList.add('active');
+function switchTab(view){
+  document.querySelectorAll('.tabbar button').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-view') === view);
+  });
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  $('#page-' + view).classList.add('active');
 
-    $('#barTitle').textContent = TITLES[view];
-    if(view === 'home'){
-      const t = todayStr();
-      $('#barSub').textContent = cnDate(t) + ' ' + weekName(t);
-      $('#barBadge').textContent = records.filter(r => r.date === t).length + ' 条记录';
-    }else{
-      $('#barSub').textContent = SUBS[view] || '';
-      $('#barBadge').textContent = countSessions(records) + ' 次训练';
-    }
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  };
+  $('#barTitle').textContent = TITLES[view];
+  if(view === 'home'){
+    const t = todayStr();
+    $('#barSub').textContent = cnDate(t) + ' ' + weekName(t);
+    $('#barBadge').textContent = records.filter(r => r.date === t).length + ' 条记录';
+  }else{
+    $('#barSub').textContent = SUBS[view] || '';
+    $('#barBadge').textContent = countSessions(records) + ' 次训练';
+  }
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+document.querySelectorAll('.tabbar button').forEach(btn => {
+  btn.onclick = () => switchTab(btn.getAttribute('data-view'));
 });
 
 /* =========================================================
@@ -1794,8 +1837,23 @@ function exportCSV(){
   toast('已导出 CSV');
 }
 
-function importJSON(){
-  const picker = document.createElement('input');
+/* 从自动备份恢复记录 */
+function restoreBackup(){
+  let bak = [];
+  try{ bak = JSON.parse(localStorage.getItem(KEY + '_bak') || '[]'); }catch(e){}
+  if(!Array.isArray(bak) || !bak.length){ toast('没有可恢复的备份'); return; }
+
+  const exists = new Set(records.map(r => r.id));
+  const fresh = bak.filter(r => !exists.has(r.id));
+  if(!fresh.length){ toast('备份里的记录都已存在'); return; }
+  if(!confirm('将从备份恢复 ' + fresh.length + ' 条记录，与现有记录合并。继续？')) return;
+
+  records = records.concat(fresh);
+  persist(); renderAll();
+  toast('已恢复 ' + fresh.length + ' 条记录');
+}
+
+function importJSON(){  const picker = document.createElement('input');
   picker.type = 'file';
   picker.accept = 'application/json,.json';
 
