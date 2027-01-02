@@ -538,7 +538,7 @@
       </p>
     </div>
 
-    <p class="ver">训练日志 v13</p>
+    <p class="ver">训练日志 v14</p>
   </div>
 </div>
 
@@ -1404,7 +1404,10 @@ function finishSession(){
 
   const sid = 's' + Date.now();
   const date = ($('#sDate') && $('#sDate').value) || draft.date || todayStr();
-  const base = new Date(date + 'T12:00:00').getTime();
+  /* 今天训练用真实时间；补录往日没有确切时刻，记为当天中午 */
+  const base = date === todayStr()
+    ? Date.now()
+    : new Date(date + 'T12:00:00').getTime();
   const note = ($('#dNote') && $('#dNote').value.trim()) || '';
 
   draft.items.forEach((it, i) => {
